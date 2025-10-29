@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Digitapins Battles</title>
+<style>
+body { font-family: Arial; margin:0; padding:0; text-align:center; background:#a3d977; }
+h1 { margin:10px 0; }
+#loginTela,#menu,#batalha,#tutorial,#loja,#inventario,#selecionarBicho,#admHud { display:none; }
+button { padding:10px 20px; margin:5px; font-size:16px; cursor:pointer; }
+#hud { margin:10px 0; }
+#bichoNome { transition: transform 0.2s; }
+#ataqueTexto { font-weight:bold; color:red; display:none; font-size:20px; margin:5px; }
+#admHud { display:none; border:2px solid #222; background:#f0f0f0; padding:10px; width:250px; margin:10px auto; flex-direction:column; }
+#admHud button { width:90%; margin:5px auto; }
+#inventarioLista,#bichosLista { text-align:left; max-width:400px; margin:0 auto; }
+#eventoTexto { font-weight:bold; color:red; font-size:18px; display:none; margin:5px; }
+</style>
+</head>
+<body>
+
+<h1>Digitapins Battles</h1>
+
+<!-- Tela de login / criação de conta -->
+<div id="loginTela">
+  <h2>Login / Criar Conta</h2>
+  <input type="text" id="nomeConta" placeholder="Nome da conta"><br>
+  <input type="password" id="senhaConta" placeholder="Senha"><br>
+  <button onclick="criarConta()">Criar Conta</button>
+  <button onclick="logarConta()">Entrar</button>
+</div>
+
+<!-- Tutorial -->
+<div id="tutorial">
+  <h2>Tutorial</h2>
+  <p>Bem-vindo! Clique em Play para começar as batalhas automáticas.<br>
+     Cada área tem um bicho diferente.<br>
+     Escolha 1 de 3 ataques na batalha.<br>
+     Use itens de troca e ovos para obter novos bixinhos.<br>
+     Prossiga até a última área (46).</p>
+  <button onclick="fecharTutorial()">Fechar Tutorial</button>
+</div>
+
+<!-- Menu -->
+<div id="menu">
+  <button onclick="startBatalha()">Play</button>
+  <button onclick="abrirLoja()">Loja</button>
+  <button onclick="abrirInventario()">Inventário</button>
+  <button onclick="abrirSelecionarBicho()">Selecionar Bicho</button>
+  <button onclick="abrirStatus()">Status</button>
+  <button onclick="saveGame()">Salvar</button>
+  <button onclick="loadGame()">Carregar</button><br>
+  <input type="password" id="senhaADMInput" placeholder="Código ADM">
+  <button onclick="abrirADM()">ADM Hud</button>
+</div>
+
+<!-- Loja -->
+<div id="loja">
+  <h2>Loja Digitapins</h2>
+  <p>Moedas: <span id="lojaCoins">0</span></p>
+  <button onclick="comprarXP()">+10 XP (5 moedas)</button><br>
+  <button onclick="comprarHP()">Restaurar HP (10 moedas)</button><br>
+  <button onclick="comprarItem('Comum')">Item de Troca Comum (20 moedas)</button><br>
+  <button onclick="comprarItem('Raro')">Item de Troca Raro (50 moedas)</button><br>
+  <button onclick="comprarItem('Epico')">Item de Troca Épico (100 moedas)</button><br>
+  <button onclick="comprarOvo('Comum')">Ovo Comum (30 itens de troca)</button><br>
+  <button onclick="comprarOvo('Raro')">Ovo Raro (60 itens de troca)</button><br>
+  <button onclick="comprarOvo('Epico')">Ovo Épico (120 itens de troca)</button><br>
+  <button onclick="fecharLoja()">Voltar ao Menu</button>
+</div>
+
+<!-- Inventário -->
+<div id="inventario">
+  <h2>Inventário</h2>
+  <div id="inventarioLista"></div>
+  <button onclick="fecharInventario()">Voltar ao Menu</button>
+</div>
+
+<!-- Seleção de Bicho -->
+<div id="selecionarBicho">
+  <h2>Selecionar Bicho</h2>
+  <div id="bichosLista"></div>
+  <button onclick="fecharSelecionarBicho()">Voltar ao Menu</button>
+</div>
+
+<!-- Batalha -->
+<div id="batalha">
+  <h2 id="bichoNome">Bicho</h2>
+  <div id="ataqueTexto"></div>
+  <div id="hud">
+    Seu HP: <span id="playerHP">100</span> | Bicho HP: <span id="bichoHP">50</span><br>
+    XP: <span id="xp">0</span> | Moedas: <span id="coins">0</span>
+  </div>
+  <div>
+    <button onclick="ataqueAnim(0)">Ataque 1</button>
+    <button onclick="ataqueAnim(1)">Ataque 2</button>
+    <button onclick="ataqueAnim(2)">Ataque 3</button>
+  </div>
+</div>
+
+<!-- ADM Hud -->
+<div id="admHud">
+  <button onclick="moedasInf()">Moedas Infinitas</button>
+  <button onclick="ativarEventoMitico()">Evento Mítico</button>
+  <button onclick="ativarEventoADM()">Evento ADM</button>
+</div>
+
+<!-- Evento Texto -->
+<div id="eventoTexto"></div>
+
+<script>
+// ===== Contas =====
+let contas = JSON.parse(localStorage.getItem('contas')) || {};
+let contaAtual = null;
+
+function criarConta(){
+  let nome = document.getElementById('nomeConta').value.trim();
+  let senha = document.getElementById('senhaConta').value.trim();
+  if(contas[nome]) return alert('Esse nome já está usando!');
+  contas[nome] = {
+    senha,
+    coins:0, xp:0, playerHP:100,
+    inventario:{itens:{Comum:0,Raro:0,Epico:0,Mitico:0,ADM:0}, ovos:{Comum:0,Raro:0,Epico:0,Mitico:0,ADM:0}},
+    bixinhos:[{nome:'Bicho Inicial',ataques:['Soco','Chute','Especial'],HP:100}],
+    bichoSelecionado:0, areaAtual:0
+  };
+  localStorage.setItem('contas', JSON.stringify(contas));
+  alert('Conta criada!');
+}
+
+function logarConta(){
+  let nome = document.getElementById('nomeConta').value.trim();
+  let senha = document.getElementById('senhaConta').value.trim();
+  if(!contas[nome]) return alert('Conta não encontrada!');
+  if(contas[nome].senha !== senha) return alert('Senha incorreta!');
+  contaAtual = contas[nome];
+  document.getElementById('loginTela').style.display='none';
+  document.getElementById('tutorial').style.display='block';
+  atualizarHUD();
+  atualizarInventarioHTML();
+  atualizarBichosLista();
+}
+
+function salvarConta(){
+  if(contaAtual){
+    let nome = document.getElementById('nomeConta').value.trim();
+    contas[nome] = contaAtual;
+    localStorage.setItem('contas', JSON.stringify(contas));
+  }
+}
+
+// ===== Tutorial =====
+function fecharTutorial(){
+  document.getElementById('tutorial').style.display='none';
+  document.getElementById('menu').style.display='block';
+}
+
+// ===== Player e Bixos =====
+let areaAtual=0,maxArea=46;
+
+function atualizarHUD(){
+  document.getElementById('playerHP').innerText=contaAtual.playerHP;
+  document.getElementById('bichoHP').innerText=contaAtual.bichoHP || 50;
+  document.getElementById('xp').innerText=contaAtual.xp;
+  document.getElementById('coins').innerText=contaAtual.coins;
+  document.getElementById('lojaCoins').innerText=contaAtual.coins;
+}
+
+function atualizarInventarioHTML(){
+  let html='<h3>Itens:</h3>';
+  for(let tipo in contaAtual.inventario.itens){
+    html+=tipo+': '+contaAtual.inventario.itens[tipo]+'<br>';
+  }
+  html+='<h3>Ovos:</h3>';
+  for(let tipo in contaAtual.inventario.ovos){
+    html+=`${tipo}: ${contaAtual.inventario.ovos[tipo]} <button onclick="abrirOvo('${tipo}')">Abrir</button><br>`;
+  }
+  document.getElementById('inventarioLista').innerHTML=html;
+}
+
+function atualizarBichosLista(){
+  let html='';
+  contaAtual.bixinhos.forEach((b,i)=>{
+    html+=`<button onclick="selecionarBicho(${i})">${b.nome}</button><br>`;
+  });
+  document.getElementById('bichosLista').innerHTML=html;
+}
+
+function selecionarBicho(i){
+  contaAtual.bichoSelecionado=i;
+  alert('Você selecionou '+contaAtual.bixinhos[i].nome);
+}
+
+// ===== Batalha =====
+function startBatalha(){
+  if(areaAtual>=maxArea){ alert('Você completou todas as áreas!'); return; }
+  document.getElementById('menu').style.display='none';
+  document.getElementById('batalha').style.display='block';
+  contaAtual.bichoHP=50+areaAtual*5;
+  document.getElementById('bichoNome').innerText='Bicho Área '+areaAtual;
+  atualizarHUD();
+}
+
+function ataqueAnim(n){
+  let bicho = contaAtual.bixinhos[contaAtual.bichoSelecionado];
+  document.getElementById('ataqueTexto').innerText=bicho.ataques[n]+'!';
+  document.getElementById('ataqueTexto').style.display='block';
+  const bichoEl=document.getElementById('bichoNome');
+  bichoEl.style.transform='translateX(-10px)';
+  setTimeout(()=>bichoEl.style.transform='translateX(10px)',100);
+  setTimeout(()=>bichoEl.style.transform='translateX(0px)',200);
+  setTimeout(()=>ataque(n),300);
+}
+
+function ataque(n){
+  let danoPlayer=Math.floor(Math.random()*15)+5;
+  contaAtual.bichoHP-=danoPlayer;
+  if(contaAtual.bichoHP<=0){
+    contaAtual.bichoHP=0; contaAtual.xp+=10; contaAtual.coins+=5;
+    alert('Você venceu Bicho Área '+areaAtual+'!');
+    areaAtual++; document.getElementById('batalha').style.display='none';
+    document.getElementById('menu').style.display='block';
+    atualizarHUD(); salvarConta();
+    return;
+  }
+  let danoBicho=Math.floor(Math.random()*10)+5;
+  contaAtual.playerHP-=danoBicho;
+  if(contaAtual.playerHP<=0){
+    contaAtual.playerHP=100; alert('Você perdeu a batalha!');
+    document.getElementById('batalha').style.display='none'; document.getElementById('menu').style.display='block';
+  }
+  atualizarHUD(); salvarConta();
+}
+
+// ===== Loja =====
+function abrirLoja(){ document.getElementById('menu').style.display='none'; document.getElementById('loja').style.display='block'; atualizarHUD();}
+function fecharLoja(){ document.getElementBydocument.getElementById('loja').style.display='none'; document.getElementById('menu').style.display='block';}
+
+function comprarXP(){ 
+  if(contaAtual.coins>=5){ 
+    contaAtual.coins-=5; contaAtual.xp+=10; atualizarHUD(); alert('Você comprou 10 XP!'); salvarConta();
+  } else alert('Moedas insuficientes!');
+}
+
+function comprarHP(){ 
+  if(contaAtual.coins>=10){ 
+    contaAtual.coins-=10; contaAtual.playerHP=100; atualizarHUD(); alert('Seu HP foi restaurado!'); salvarConta();
+  } else alert('Moedas insuficientes!');
+}
+
+function comprarItem(tipo){ 
+  let preco={Comum:20,Raro:50,Epico:100,Mitico:500,ADM:1000}; 
+  if(contaAtual.coins>=preco[tipo]){ 
+    contaAtual.coins-=preco[tipo]; contaAtual.inventario.itens[tipo]++; atualizarHUD(); alert('Você comprou um item de troca '+tipo+'!'); salvarConta();
+  } else alert('Moedas insuficientes!'); 
+}
+
+function comprarOvo(tipo){ 
+  let preco={'Comum':30,'Raro':60,'Epico':120,'Mitico':500,'ADM':1000}; 
+  if(contaAtual.inventario.itens[tipo]>=preco[tipo]){ 
+    contaAtual.inventario.itens[tipo]-=preco[tipo]; 
+    contaAtual.inventario.ovos[tipo]++; 
+    alert('Você comprou um ovo '+tipo+'!'); 
+    atualizarInventarioHTML(); salvarConta();
+  } else alert('Itens de troca insuficientes!');
+}
+
+// ===== Inventário =====
+function abrirInventario(){ document.getElementById('menu').style.display='none'; document.getElementById('inventario').style.display='block'; atualizarInventarioHTML();}
+function fecharInventario(){ document.getElementById('inventario').style.display='none'; document.getElementById('menu').style.display='block'; }
+
+function abrirOvo(tipo){ 
+  if(contaAtual.inventario.ovos[tipo]<=0){ alert('Você não tem esse ovo!'); return; } 
+  contaAtual.inventario.ovos[tipo]--; 
+  let nome='Bicho '+tipo+' '+Math.floor(Math.random()*100); 
+  let ataques=['Ataque1','Ataque2','Ataque3']; 
+  contaAtual.bixinhos.push({nome:nome,ataques:ataques,HP:100}); 
+  alert('Você ganhou o bicho '+nome+'!'); 
+  atualizarInventarioHTML(); atualizarBichosLista(); salvarConta();
+}
+
+// ===== Seleção de Bicho =====
+function abrirSelecionarBicho(){ document.getElementById('menu').style.display='none'; document.getElementById('selecionarBicho').style.display='block'; atualizarBichosLista();}
+function fecharSelecionarBicho(){ document.getElementById('selecionarBicho').style.display='none'; document.getElementById('menu').style.display='block'; }
+
+// ===== Eventos Temporários =====
+let eventoAtivo=false;
+function ativarEventoMitico(){
+  if(eventoAtivo) return alert('Já tem um evento ativo!');
+  eventoAtivo=true;
+  document.getElementById('eventoTexto').innerText='EVENTO MÍTICO ATIVO! ITENS LIMITADOS DISPONÍVEIS!';
+  document.getElementById('eventoTexto').style.display='block';
+  setTimeout(()=>{
+    eventoAtivo=false;
+    document.getElementById('eventoTexto').style.display='none';
+    alert('Evento Mítico acabou! Os itens limitados desapareceram.');
+  },100000);
+}
+
+function ativarEventoADM(){
+  if(eventoAtivo) return alert('Já tem um evento ativo!');
+  eventoAtivo=true;
+  document.getElementById('eventoTexto').innerText='EVENTO ADM ATIVADO! VÃO NA LOJA!';
+  document.getElementById('eventoTexto').style.display='block';
+  setTimeout(()=>{
+    eventoAtivo=false;
+    document.getElementById('eventoTexto').style.display='none';
+    alert('Evento ADM acabou! Os itens limitados desapareceram.');
+  },100000);
+}
+
+// ===== Status =====
+function abrirStatus(){ 
+  alert(`XP: ${contaAtual.xp}\nHP: ${contaAtual.playerHP}\nMoedas: ${contaAtual.coins}\nÁrea Atual: ${areaAtual}`); 
+}
+
+// ===== ADM Hud =====
+const senhaADM='davi2014';
+function abrirADM(){ 
+  if(document.getElementById('senhaADMInput').value==='davi2014'){ 
+    document.getElementById('admHud').style.display='flex'; 
+    alert('ADM Hud aberto!'); 
+    document.getElementById('senhaADMInput').value='';
+  } else alert('Senha incorreta!');
+}
+
+function moedasInf(){ 
+  contaAtual.coins+=999; atualizarHUD(); alert('Moedas infinitas!'); salvarConta();
+}
+
+// ===== Save / Load =====
+function saveGame(){ 
+  salvarConta(); alert('Jogo salvo!'); 
+}
+function loadGame(){ 
+  let nome=document.getElementById('nomeConta').value.trim();
+  if(!contas[nome]) return alert('Conta não encontrada!');
+  contaAtual=contas[nome];
+  atualizarHUD(); atualizarInventarioHTML(); atualizarBichosLista(); alert('Jogo carregado!');
+}
+
+// ===== Inicialização =====
+document.getElementById('loginTela').style.display='block';
+</script>
+
+</body>
+</html>
